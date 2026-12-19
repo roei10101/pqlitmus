@@ -14,6 +14,7 @@
     "caddy-broken-curves": "verified",
     "envoy-broken-ecdh-curves": "verified",
     "go-net-http-broken-curve-preferences": "verified",
+    "go-net-http-broken-gomod-1.23": "verified",
     "go-net-http-broken-max-tls12": "verified",
     "traefik-broken-curve-preferences": "verified",
     "java-https-broken-named-groups": "verified",
@@ -382,6 +383,19 @@
         "template": "go-curve-preferences",
         "new": [
           "\t\t\tCurvePreferences: []tls.CurveID{tls.X25519MLKEM768, tls.CurveP256, tls.X25519},"
+        ]
+      }
+    ],
+    "go-net-http-broken-gomod-1.23": [
+      {
+        "path": "examples/go-net-http-broken-gomod-1.23/go.mod",
+        "line": 6,
+        "template": "go-mod-tlsmlkem",
+        "new": [
+          "go 1.23",
+          "",
+          "// X25519MLKEM768 in crypto/tls defaults (on by default from go 1.24).",
+          "godebug tlsmlkem=1"
         ]
       }
     ],

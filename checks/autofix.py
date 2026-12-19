@@ -207,6 +207,8 @@ def _is_comment(line: str) -> bool:
     stripped = line.lstrip()
     if re.match(r"#\s*define\s", stripped):
         return False  # C preprocessor, not a shell or config comment
+    if stripped.startswith("//go:debug "):
+        return False  # a Go build directive, not a comment
     return stripped.startswith(COMMENT_PREFIXES)
 
 
@@ -475,6 +477,60 @@ def _go_curve_preferences(lines: list[str], i: int, path: Path,
         "unset also works: Go's defaults include it.")
 
 
+# Go takes its default GODEBUG settings from the main module's go line, not
+# from the toolchain: tlsmlkem (X25519MLKEM768 in the default curves)
+# defaults to 1 only for go 1.24 and later. https://go.dev/doc/godebug
+GO_TLSMLKEM_SINCE = (1, 24)
+GO_LINE_RE = re.compile(r"^go\s+(?P<major>\d+)\.(?P<minor>\d+)(?:\.\d+|rc\d+)?\s*(?://.*)?$")
+GODEBUG_OFF_RE = re.compile(
+    r"^(?P<pre>\s*(?:godebug\s+|//go:debug\s+)?(?:\S+=\S+\s*,\s*)*)tlsmlkem=0(?P<post>\b.*)$")
+EXPLAIN_GO_MOD = (
+    "Go crypto/tls: this module's go line is older than 1.24, so Go keeps tlsmlkem=0 and "
+    "leaves X25519MLKEM768 out of the default curves even when built by a newer toolchain. "
+    "The godebug line turns it on for this module only. Raising the go line to 1.24 or later "
+    "also works, but changes every other GODEBUG default too.")
+EXPLAIN_GO_DEBUG = (
+    "Go crypto/tls: tlsmlkem=0 removes X25519MLKEM768 from the default curves (Go 1.24+). "
+    "Set it to 1, or delete the setting.")
+
+
+def _go_mod_tlsmlkem(lines: list[str], i: int, path: Path,
+                     prefer: str = HYBRID) -> Match | None:
+    """go.mod: a go line older than 1.24 with no tlsmlkem setting -> add
+    "godebug tlsmlkem=1"; an explicit tlsmlkem=0 (go.mod godebug or a
+    //go:debug directive in a .go file) -> tlsmlkem=1."""
+    if path.name != "go.mod" and path.suffix != ".go":
+        return None
+    line = lines[i]
+    off = GODEBUG_OFF_RE.match(line)
+    if off and (path.name == "go.mod" or line.lstrip().startswith("//go:debug")):
+        if path.name == "go.mod" and not _in_godebug(lines, i):
+            return None
+        return i, i, [f"{off.group('pre')}tlsmlkem=1{off.group('post')}"], EXPLAIN_GO_DEBUG
+    if path.name != "go.mod":
+        return None
+    m = GO_LINE_RE.match(line.strip())
+    if not m or (int(m.group("major")), int(m.group("minor"))) >= GO_TLSMLKEM_SINCE:
+        return None
+    if any("tlsmlkem" in other.split("//", 1)[0] for other in lines):
+        return None  # an explicit setting wins over the go line; see above
+    return i, i, [line, "", "// X25519MLKEM768 in crypto/tls defaults (on by default from go 1.24).",
+                  "godebug tlsmlkem=1"], EXPLAIN_GO_MOD
+
+
+def _in_godebug(lines: list[str], i: int) -> bool:
+    """Whether go.mod line i is a godebug directive or inside a godebug block."""
+    if re.match(r"^\s*godebug\s+\S", lines[i]):
+        return True
+    for j in range(i - 1, -1, -1):
+        stripped = lines[j].strip()
+        if stripped.startswith(")"):
+            return False
+        if re.match(r"^godebug\s*\($", stripped):
+            return True
+    return False
+
+
 GO_MAX_VERSION_RE = re.compile(
     r"^(?P<pre>.*\bMaxVersion\s*(?::|=)\s*tls\.)VersionTLS1[012](?P<post>\b.*)$")
 
@@ -618,6 +674,9 @@ TLS_TEMPLATES: dict[str, Template] = {
     "caddy-curves": _caddy,
     "envoy-ecdh-curves": _envoy,
     "go-curve-preferences": _go_curve_preferences,
+    "go-mod-tlsmlkem": _go_mod_tlsmlkem,
+
+
     "go-max-version": _go_max_version,
     "traefik-curve-preferences": _traefik,
     "java-named-groups": _java_named_groups,
@@ -648,7 +707,7 @@ def _source_files(root: Path, extra: Callable[[Path], bool] = lambda path: False
             continue
         if (path.suffix.lower() not in pqassay.HINT_FILE_SUFFIXES | {".config", ".hrl",
                                                                      ".caddyfile"}
-                and path.name not in pqassay.HINT_FILE_NAMES and not extra(path)):
+                and path.name not in pqassay.HINT_FILE_NAMES | {"go.mod"} and not extra(path)):
             continue
         try:
             if path.stat().st_size > 512 * 1024:

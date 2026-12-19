@@ -26,7 +26,7 @@ separately.
 
 | Stack | TLS done by | Hybrid by default from | What usually breaks it | Examples |
 | --- | --- | --- | --- | --- |
-| Go `net/http`, `crypto/tls` | Go's `crypto/tls` | Go 1.24 | a `CurvePreferences` list from older hardening guides; `GODEBUG=tlsmlkem=0` | `go-net-http-*` |
+| Go `net/http`, `crypto/tls` | Go's `crypto/tls` | Go 1.24 | a `CurvePreferences` list from older hardening guides; `GODEBUG=tlsmlkem=0`; a `go.mod` go line older than 1.24 (Go then defaults `tlsmlkem` to 0) | `go-net-http-*` |
 | Python `ssl` (and servers on it: uvicorn, gunicorn, `http.server`) | the OpenSSL Python is linked against | OpenSSL 3.5 in the image: `python:3.13` (trixie) has 3.5.9, `python:3.13-*-bookworm` has 3.0.22 | `ctx.set_ecdh_curve(...)`; bookworm or older base images | `python-ssl-*` |
 | Node.js `https`, `tls` | OpenSSL bundled with Node | Node 22.24 and 24 bundle OpenSSL 3.5.10 and offer it; Node 20 bundles 3.0.19 and does not | `ecdhCurve: "X25519:prime256v1:secp384r1"` | `node-https-*`, `node-tls-client-*` |
 | Deno `Deno.serve` | rustls | Deno 2.4.2 (2.0.6 to 2.4.1 do not) | an old pinned Deno; there is no group setting. Deno's `node:https` ignores `ecdhCurve` | `deno-*` |

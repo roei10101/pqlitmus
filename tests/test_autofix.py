@@ -212,6 +212,43 @@ class TemplateTest(unittest.TestCase):
         [c] = self.changes("server.c", '#define TLS_GROUPS "X25519:P-256"\n')
         self.assertEqual(c.new, ['#define TLS_GROUPS "X25519MLKEM768 / X25519:P-256"'])
 
+    def test_go_mod_old_go_line_gets_godebug(self):
+        [c] = self.changes("go.mod", "module x\n\ngo 1.23.4\n\nrequire a v1\n")
+        self.assertEqual((c.template, c.start_line, c.end_line), ("go-mod-tlsmlkem", 3, 3))
+        self.assertEqual(c.new[0], "go 1.23.4")
+        self.assertEqual(c.new[-1], "godebug tlsmlkem=1")
+
+    def test_go_mod_new_go_line_is_left_alone(self):
+        for line in ("go 1.24", "go 1.24.0", "go 1.27.5", "go 2.0"):
+            with self.subTest(line=line):
+                self.assertEqual(self.changes("go.mod", f"module x\n{line}\n"), [])
+
+    def test_go_mod_explicit_setting_wins_over_the_go_line(self):
+        [c] = self.changes("go.mod", "module x\ngo 1.21\ngodebug tlsmlkem=0\n")
+        self.assertEqual((c.start_line, c.new), (3, ["godebug tlsmlkem=1"]))
+        [c] = self.changes("go.mod", "module x\ngo 1.21\ngodebug (\n\tdefault=go1.21\n"
+                                     "\ttlsmlkem=0\n)\n")
+        self.assertEqual((c.start_line, c.new), (5, ["\ttlsmlkem=1"]))
+        # Already turned on: nothing to do.
+        self.assertEqual(self.changes("go.mod", "go 1.21\ngodebug tlsmlkem=1\n"), [])
+
+    def test_go_mod_comments_do_not_count_as_settings(self):
+        [c] = self.changes("go.mod", "// we used to set tlsmlkem=0 here\ngo 1.22\n")
+        self.assertEqual(c.start_line, 2)
+        self.assertEqual(self.changes("go.mod", "go 1.24\n// godebug tlsmlkem=0\n"), [])
+
+    def test_go_debug_directive(self):
+        [c] = self.changes("main.go", "//go:debug x509sha1=1,tlsmlkem=0\npackage main\n")
+        self.assertEqual(c.new, ["//go:debug x509sha1=1,tlsmlkem=1"])
+        # Only the directive: the same text in a string or a comment is left alone.
+        self.assertEqual(self.changes("main.go", 'package main\nvar s = "tlsmlkem=0"\n'
+                                                 "// tlsmlkem=0\n"), [])
+
+    def test_go_mod_is_searched(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "go.mod").write_text("go 1.23\n")
+            self.assertEqual([p.name for p in autofix._source_files(Path(tmp))], ["go.mod"])
+
     def test_perl_ssl_ecdh_curve(self):
         [c] = self.changes("server.pl", "my %o = (SSL_ecdh_curve => 'X25519:prime256v1');\n")
         self.assertEqual(c.template, "perl-ssl-ecdh-curve")

@@ -200,11 +200,12 @@ on the command line). It knows the key exchange settings of nginx
 (`SSLOpenSSLConfCmd Curves|Groups`), HAProxy (`ssl-default-bind-curves`,
 `curves` on a `bind` line), `openssl.cnf` (`Groups =`), Caddy (`curves`),
 Envoy (`ecdh_curves`), Traefik and Go (`curvePreferences`,
-`CurvePreferences`, `MaxVersion` below TLS 1.3), Node (`ecdhCurve`), Python
-(`set_ecdh_curve`, `set_groups`, `maximum_version` below TLS 1.3), Perl
-(`SSL_ecdh_curve`), Java (`jdk.tls.namedGroups`), Erlang/Elixir
-(`supported_groups`), PostgreSQL 18+ (`ssl_groups`), OpenSSL group lists in C
-(`#define ...GROUPS`, `SSL_CTX_set1_groups_list`) and a TLS 1.2 maximum in C
+`CurvePreferences`, `MaxVersion` below TLS 1.3, a `go.mod` go line older than
+1.24, `tlsmlkem=0`), Node (`ecdhCurve`), Python (`set_ecdh_curve`, `set_groups`,
+`maximum_version` below TLS 1.3), Perl (`SSL_ecdh_curve`), Java
+(`jdk.tls.namedGroups`), Erlang/Elixir (`supported_groups`), PostgreSQL 18+
+(`ssl_groups`), OpenSSL group lists in C (`#define ...GROUPS`,
+`SSL_CTX_set1_groups_list`) and a TLS 1.2 maximum in C
 (`SSL_CTX_set_max_proto_version`), and OpenSSH (`KexAlgorithms`,
 `-o KexAlgorithms=`).
 
