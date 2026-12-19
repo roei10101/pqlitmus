@@ -11,6 +11,7 @@
     "php-apache-broken-curves": "verified",
     "haproxy-broken-curves": "verified",
     "haproxy-proxy-broken-upstream-curves": "verified",
+    "proxy-broken-upstream-groups": "verified",
     "caddy-broken-curves": "verified",
     "envoy-broken-ecdh-curves": "verified",
     "go-net-http-broken-curve-preferences": "verified",
@@ -826,6 +827,26 @@
         "template": "image-dotnet-resolute",
         "new": [
           "FROM mcr.microsoft.com/dotnet/runtime:10.0-resolute@sha256:<new digest>"
+        ]
+      }
+    ],
+    "proxy-broken-upstream-groups": [
+      {
+        "path": "examples/proxy-broken-upstream-groups/nginx.conf",
+        "line": 33,
+        "template": "nginx-proxy-ssl-conf-command",
+        "new": [
+          "            proxy_ssl_conf_command Groups \"X25519MLKEM768 / X25519:P-256\";"
+        ]
+      }
+    ],
+    "proxy-weak-upstream-classical/pqassay.strict.yml": [
+      {
+        "path": "examples/proxy-weak-upstream-classical/nginx.conf",
+        "line": 33,
+        "template": "nginx-proxy-ssl-conf-command",
+        "new": [
+          "            proxy_ssl_conf_command Groups \"X25519MLKEM768 / X25519:P-256\";"
         ]
       }
     ],
