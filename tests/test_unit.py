@@ -105,7 +105,7 @@ class ParseServerTraceTest(unittest.TestCase):
     def test_hybrid_after_hello_retry_request_is_one_handshake(self):
         self.assertEqual(self.parse("s_server-3.5-hybrid-after-hrr.txt"),
                          [{"group": "X25519MLKEM768", "tls13": True, "completed": True,
-                           "offered": ["X25519", "X25519MLKEM768"],
+                           "offered": ["X25519", "X25519MLKEM768"], "client_tls13": True,
                            # From the server's CertificateVerify.
                            "signature": "ecdsa_secp256r1_sha256",
                            "hello_retry_request": True}])
@@ -126,6 +126,7 @@ class ParseServerTraceTest(unittest.TestCase):
                            # OpenSSL 3.0 prints X25519MLKEM768 as "UNKNOWN (4588)".
                            "offered": ["X25519MLKEM768", "X25519", "secp256r1", "X448",
                                        "secp384r1", "secp521r1", "ffdhe2048", "ffdhe3072"],
+                           "client_tls13": True,
                            "signature": "ecdsa_secp256r1_sha256"}])
 
     def test_p384_on_3_0_is_a_known_classical_group(self):
@@ -141,7 +142,8 @@ class ParseServerTraceTest(unittest.TestCase):
         # group is in the ServerKeyExchange, not in a key_share.
         self.assertEqual(self.parse("s_server-3.5-tls12-p256.txt"),
                          [{"group": "secp256r1", "tls13": False, "completed": True,
-                           "offered": ["secp256r1"], "version": "TLSv1.2"}])
+                           "offered": ["secp256r1"], "client_tls13": False,
+                           "version": "TLSv1.2"}])
         p = pqassay.Probe(peer="legacy", peer_args=[], role="client")
         pqassay.fill_client_probe(
             p, (FIXTURES / "s_server-3.5-tls12-p256.txt").read_text(), 0, "")
@@ -153,7 +155,7 @@ class ParseServerTraceTest(unittest.TestCase):
     def test_no_shared_group(self):
         self.assertEqual(self.parse("s_server-3.0-no-shared-group.txt"),
                          [{"group": None, "tls13": False, "completed": False,
-                           "offered": ["X25519MLKEM768"]}])
+                           "offered": ["X25519MLKEM768"], "client_tls13": True}])
 
     def test_client_offering_a_nist_curve_hybrid_is_explained(self):
         # A real OpenSSL 3.5 client with -groups SecP256r1MLKEM768:X25519:P-256
@@ -2360,7 +2362,7 @@ class ProxyForwardingTest(unittest.TestCase):
 
 class ProxyUpstreamGroupTest(unittest.TestCase):
     """server.proxy-upstream-group, from s_server traces recorded behind nginx
-    (examples/proxy-*): what the proxy offers the application."""
+    (examples/proxy-*) and Envoy: what the proxy offers the application."""
 
     upstream = ProxyForwardingTest.upstream
     config = ProxyForwardingTest.config
@@ -2385,6 +2387,18 @@ class ProxyUpstreamGroupTest(unittest.TestCase):
         self.assertIn("X25519 and secp256r1", c.summary)
         self.assertEqual(c.probe["group"], "X25519")
         self.assertEqual(self.check("s_server-3.5-proxy-upstream-classical.txt",
+                                    strict=True).status, "fail")
+
+    def test_tls12_upstream_names_the_version(self):
+        # Envoy 1.40 with no upstream tls_params (examples/envoy-proxy-broken-
+        # default-upstream): a TLS 1.2 ClientHello without supported_versions.
+        c = self.check("s_server-3.5-proxy-upstream-tls12.txt")
+        self.assertEqual(c.status, "warn")
+        self.assertIn("at most TLS 1.2", c.summary)
+        self.assertIn("X25519 and secp256r1", c.summary)
+        self.assertIn("tls_maximum_protocol_version: TLSv1_3", c.details)
+        self.assertEqual(c.probe["protocol"], "TLSv1.2")
+        self.assertEqual(self.check("s_server-3.5-proxy-upstream-tls12.txt",
                                     strict=True).status, "fail")
 
     def test_plain_http_upstream_is_named(self):

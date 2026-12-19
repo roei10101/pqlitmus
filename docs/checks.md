@@ -377,7 +377,9 @@ proxy's ClientHello from the trace:
   the group they agreed on).
 - **Warning** (failure with `strict: true`): it offered only classical
   groups, so traffic behind the proxy can be recorded now and decrypted
-  later; or it sent plain HTTP instead of TLS, which can be fine when the
+  later (the report says when the cause is a TLS 1.2 maximum: a ClientHello
+  without TLS 1.3 in `supported_versions`, as Envoy 1.40 sends upstream by
+  default); or it sent plain HTTP instead of TLS, which can be fine when the
   proxy and the application share a host or a trusted network.
 - **Warning, also with `strict: true`**: no connection reached the reference
   server, so there is nothing to judge (for example `path` is routed
@@ -386,7 +388,8 @@ proxy's ClientHello from the trace:
 The reference server's certificate is a throwaway one for `host`: a proxy
 that verifies its upstream's certificate rejects it, but its ClientHello,
 and so the result, comes before that. Examples: `proxy-good`,
-`proxy-broken-upstream-groups` and `proxy-weak-upstream-classical`.
+`proxy-broken-upstream-groups`, `proxy-weak-upstream-classical`, the
+`haproxy-proxy-*` and the `envoy-proxy-*` examples.
 
 ### STARTTLS servers (optional)
 

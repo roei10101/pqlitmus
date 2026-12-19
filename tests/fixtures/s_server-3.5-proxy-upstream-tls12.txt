@@ -1,0 +1,108 @@
+Using default temp DH parameters
+ACCEPT
+Received TLS Record
+Header:
+  Version = TLS 1.0 (0x301)
+  Content Type = Handshake (22)
+  Length = 137
+    ClientHello, Length=133
+      client_version=0x303 (TLS 1.2)
+      Random:
+        gmt_unix_time=0x813EB4ED
+        random_bytes (len=28): B9261F509CC462DE9E451C1DE7AC223A39CB9CB3BD0084671B217050
+      session_id (len=0): 
+      cipher_suites (len=12)
+        {0xC0, 0x2B} TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256
+        {0xCC, 0xA9} TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256
+        {0xC0, 0x2F} TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256
+        {0xCC, 0xA8} TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256
+        {0xC0, 0x2C} TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384
+        {0xC0, 0x30} TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384
+      compression_methods (len=1)
+        No Compression (0x00)
+      extensions, length = 80
+        extension_type=server_name(0), length=8
+          0000 - 00 06 00 00 03 61 70 70-                       .....app
+        extension_type=extended_master_secret(23), length=0
+        extension_type=renegotiate(65281), length=1
+            <EMPTY>
+        extension_type=supported_groups(10), length=6
+          ecdh_x25519 (29)
+          secp256r1 (P-256) (23)
+        extension_type=ec_point_formats(11), length=2
+          uncompressed (0)
+        extension_type=session_ticket(35), length=0
+        extension_type=application_layer_protocol_negotiation(16), length=11
+          http/1.1
+        extension_type=signature_algorithms(13), length=20
+          ecdsa_secp256r1_sha256 (0x0403)
+          rsa_pss_rsae_sha256 (0x0804)
+          rsa_pkcs1_sha256 (0x0401)
+          ecdsa_secp384r1_sha384 (0x0503)
+          rsa_pss_rsae_sha384 (0x0805)
+          rsa_pkcs1_sha384 (0x0501)
+          rsa_pss_rsae_sha512 (0x0806)
+          rsa_pkcs1_sha512 (0x0601)
+          rsa_pkcs1_sha1 (0x0201)
+
+Sent TLS Record
+Header:
+  Version = TLS 1.2 (0x303)
+  Content Type = Handshake (22)
+  Length = 65
+    ServerHello, Length=61
+      server_version=0x303 (TLS 1.2)
+      Random:
+        gmt_unix_time=0xF3CD8973
+        random_bytes (len=28): 8D3900D31D8A4361D349FF713FAB88D481F925E1444F574E47524401
+      session_id (len=0): 
+      cipher_suite {0xC0, 0x2B} TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256
+      compression_method: No Compression (0x00)
+      extensions, length = 21
+        extension_type=renegotiate(65281), length=1
+            <EMPTY>
+        extension_type=ec_point_formats(11), length=4
+          uncompressed (0)
+          ansiX962_compressed_prime (1)
+          ansiX962_compressed_char2 (2)
+        extension_type=session_ticket(35), length=0
+        extension_type=extended_master_secret(23), length=0
+
+Sent TLS Record
+Header:
+  Version = TLS 1.2 (0x303)
+  Content Type = Handshake (22)
+  Length = 382
+    Certificate, Length=378
+      certificate_list, length=375
+        ASN.1Cert, length=372
+------details-----
+Certificate:
+    Data:
+        Version: 3 (0x2)
+        Serial Number:
+            28:22:70:33:6f:79:08:af:43:b6:02:33:14:a6:bc:79:fe:48:f8:10
+        Signature Algorithm: ecdsa-with-SHA256
+        Issuer: CN = app
+        Validity
+            Not Before: Dec 18 23:33:37 2026 GMT
+            Not After : Dec 21 23:33:37 2026 GMT
+        Subject: CN = app
+        Subject Public Key Info:
+            Public Key Algorithm: id-ecPublicKey
+                Public-Key: (256 bit)
+                pub:
+                    04:48:e1:7b:08:1e:cb:ad:a6:08:35:77:00:4c:9a:
+                    68:eb:3a:39:29:7a:ba:a3:20:82:f0:64:7a:a9:d3:
+                    8c:f8:fa:6f:43:04:6c:db:40:5d:65:94:79:b1:0a:
+                    a7:bb:3f:58:c6:3a:7e:b7:59:cc:3c:f0:0b:d3:99:
+                    aa:21:fa:25:06
+                ASN1 OID: prime256v1
+                NIST CURVE: P-256
+        X509v3 extensions:
+            X509v3 Subject Key Identifier: 
+                CD:6F:20:70:CD:3B:4A:71:65:DE:E3:B0:59:62:BE:5B:CA:B4:F5:6D
+            X509v3 Authority Key Identifier: 
+                CD:6F:20:70:CD:3B:4A:71:65:DE:E3:B0:59:62:BE:5B:CA:B4:F5:6D
+            X509v3 Basic Constraints: critical
+                CA:TRUE

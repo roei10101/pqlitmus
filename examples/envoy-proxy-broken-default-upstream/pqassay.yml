@@ -1,0 +1,11 @@
+# pqassay configuration (format version 0).
+# The server section is Envoy, which clients reach; upstream is the
+# application behind it, started first under the name "app".
+version: 0
+server:
+  dockerfile: Dockerfile
+  port: 8443
+upstream:
+  dockerfile: Dockerfile.app
+  port: 9443
+  host: app

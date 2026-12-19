@@ -1,0 +1,61 @@
+# Envoy terminating TLS for clients and forwarding each request over TLS
+# to the application ("app", upstream.host in pqassay.yml).
+static_resources:
+  listeners:
+  - name: https
+    address:
+      socket_address: { address: 0.0.0.0, port_value: 8443 }
+    filter_chains:
+    - transport_socket:
+        name: envoy.transport_sockets.tls
+        typed_config:
+          "@type": type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.DownstreamTlsContext
+          common_tls_context:
+            tls_params:
+              tls_minimum_protocol_version: TLSv1_2
+              # No ecdh_curves: Envoy's defaults are used. From Envoy 1.40
+              # (non-FIPS builds) they are X25519MLKEM768, X25519, P-256 and
+              # P-384. Envoy 1.39 and earlier default to X25519 and P-256
+              # only; see envoy-broken-1.39.
+            tls_certificates:
+            - certificate_chain: { filename: /etc/envoy/tls/cert.pem }
+              private_key: { filename: /etc/envoy/tls/key.pem }
+      filters:
+      - name: envoy.filters.network.http_connection_manager
+        typed_config:
+          "@type": type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager
+          stat_prefix: https
+          route_config:
+            virtual_hosts:
+            - name: all
+              domains: ["*"]
+              routes:
+              - match: { prefix: "/" }
+                route: { cluster: app }
+          http_filters:
+          - name: envoy.filters.http.router
+            typed_config:
+              "@type": type.googleapis.com/envoy.extensions.filters.http.router.v3.Router
+  clusters:
+  - name: app
+    type: STRICT_DNS
+    connect_timeout: 5s
+    load_assignment:
+      cluster_name: app
+      endpoints:
+      - lb_endpoints:
+        - endpoint:
+            address:
+              socket_address: { address: app, port_value: 9443 }
+    transport_socket:
+      name: envoy.transport_sockets.tls
+      typed_config:
+        "@type": type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.UpstreamTlsContext
+        sni: app
+        common_tls_context:
+          tls_params:
+            # Envoy's upstream (client) connections default to TLS 1.2 at
+            # most, which has no hybrid key exchange; see
+            # envoy-proxy-broken-default-upstream. With TLS 1.3 allowed, the
+            # default ecdh_curves (X25519MLKEM768 first) apply.
+            tls_maximum_protocol_version: TLSv1_3

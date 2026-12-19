@@ -1327,19 +1327,20 @@ def parse_server_trace(trace: str) -> list[dict]:
     Returns one dict per ClientHello the server received, in order:
     {"group": key_share group the server chose, "tls13": bool, "completed":
     True once the client's Finished message was received, "offered": the
-    client's supported_groups}, plus "hello_retry_request": True when the
-    server sent one. A ClientHello that answers a HelloRetryRequest is
+    client's supported_groups, "client_tls13": whether the client offered
+    TLS 1.3 at all (supported_versions)}, plus "hello_retry_request": True
+    when the server sent one. A ClientHello that answers a HelloRetryRequest is
     counted as part of the same handshake.
     Works with the trace formats of OpenSSL 3.0 and 3.5.
     """
     handshakes: list[dict] = []
     direction = None
     message = None
-    in_groups = False
+    in_groups = in_versions = False
     for line in trace.splitlines():
         m = RECORD_RE.match(line)
         if m:
-            direction, message, in_groups = m.group(1), None, False
+            direction, message, in_groups, in_versions = m.group(1), None, False, False
             continue
         if direction == "Received" and message == "ClientHello" and handshakes:
             if "extension_type=" in line:
@@ -1347,6 +1348,12 @@ def parse_server_trace(trace: str) -> list[dict]:
                 # client repeats the list.
                 in_groups = ("extension_type=supported_groups(10)" in line
                              and not handshakes[-1]["offered"])
+                in_versions = "extension_type=supported_versions(43)" in line
+                continue
+            # Without a supported_versions extension a client offers TLS 1.2
+            # at most (RFC 8446, section 4.2.1).
+            if in_versions and re.match(r"^\s+TLS 1\.3 \(772\)\s*$", line):
+                handshakes[-1]["client_tls13"] = True
                 continue
             m = re.match(r"^\s+(\S.*?) \((\d+)\)\s*$", line)
             if in_groups and m:
@@ -1367,7 +1374,7 @@ def parse_server_trace(trace: str) -> list[dict]:
                                                  or handshakes[-1].pop("offered_next", []))
                 if not (handshakes and handshakes[-1].pop("hrr", False)):
                     handshakes.append({"group": None, "tls13": False, "completed": False,
-                                       "offered": []})
+                                       "offered": [], "client_tls13": False})
             elif direction == "Received" and message == "Finished" and handshakes:
                 handshakes[-1]["completed"] = True
             continue
@@ -3116,6 +3123,18 @@ def check_proxy_upstream_group(trace: str, upstream: UpstreamConfig,
             "server.proxy-upstream-group", title, "pass",
             f"The proxy offered {_join([g for g in offered if _is_pq(g)])} to the "
             f"application{got}.", how, probe)
+    if offered and not first.get("client_tls13"):
+        return CheckResult(
+            "server.proxy-upstream-group", title, weak,
+            f"The proxy offered at most TLS 1.2 to the application ({_join(offered)}), so "
+            "the connection behind it has no post-quantum key exchange.",
+            how + " Its ClientHello had no supported_versions extension listing TLS 1.3, "
+            f"and {HYBRID_GROUP} exists only in TLS 1.3. Traffic between the proxy and the "
+            "application can be recorded now and decrypted later, even though clients "
+            "reach the proxy with the hybrid group. Raise the maximum TLS version of the "
+            "proxy's upstream connections (Envoy: tls_maximum_protocol_version: TLSv1_3 in "
+            "the cluster's UpstreamTlsContext, whose default for upstream connections is "
+            "TLSv1_2 in Envoy 1.40; nginx: proxy_ssl_protocols TLSv1.3). " + severity, probe)
     if offered:
         return CheckResult(
             "server.proxy-upstream-group", title, weak,
@@ -3239,8 +3258,10 @@ def check_proxy_forwarding(p: Probe, status_line: str | None, upstream: Upstream
             "Every TLS check above only reaches the proxy. A post-quantum migration often "
             "breaks the second leg instead: the application now requires the hybrid group "
             "and the proxy's upstream TLS settings (for example nginx "
-            "proxy_ssl_conf_command Groups, HAProxy curves on the server line) offer only "
-            "classical groups, or the other way round."
+            "proxy_ssl_conf_command Groups, HAProxy curves on the server line, Envoy's "
+            "upstream tls_maximum_protocol_version, TLSv1_2 by default in Envoy 1.40) offer "
+            "only classical groups, or the other way round. server.proxy-upstream-group "
+            "shows what the proxy offers the application."
             + ("\n\nThe proxy logged:\n" + "\n".join(proxy_log) if proxy_log else ""),
             probe)
     return CheckResult(

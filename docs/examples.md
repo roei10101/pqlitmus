@@ -87,6 +87,13 @@ The same with HAProxy 3.2 LTS (`haproxy:3.2-trixie`, OpenSSL 3.5) as the proxy:
 | `haproxy-proxy-good` | none: OpenSSL 3.5 defaults offer `X25519MLKEM768` to the server | all pass |
 | `haproxy-proxy-broken-upstream-curves` | `ssl-default-server-curves X25519:P-256` | every check of the proxy itself passes; proxy forwarding fails with 503 Service Unavailable, and the upstream group check warns |
 
+And with Envoy 1.40 (`envoyproxy/envoy:v1.40.2`, BoringSSL):
+
+| Example | Cluster's `UpstreamTlsContext` | Expected |
+| --- | --- | --- |
+| `envoy-proxy-good` | `tls_maximum_protocol_version: TLSv1_3`; default `ecdh_curves` | all pass |
+| `envoy-proxy-broken-default-upstream` | no `tls_params`: upstream connections allow TLS 1.2 at most by default | every check of the proxy itself passes; proxy forwarding fails with 503, and the upstream group check warns that the proxy offered at most TLS 1.2 |
+
 PostgreSQL 18 (official `postgres:18` image, Debian trixie, OpenSSL 3.5),
 reached over STARTTLS (`starttls: postgres`):
 
