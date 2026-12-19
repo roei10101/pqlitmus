@@ -2925,7 +2925,8 @@ def startup_hints(output: str, exit_code: str, oom_killed: bool) -> list[str]:
     hints = []
     if oom_killed or exit_code == "137":
         hints.append("the container was killed, most likely for running out of memory: "
-                     "pqassay limits the application to 512 MB.")
+                     f"pqassay limits the application to {APP_MEMORY_LIMIT_MB} MB, and files "
+                     "written to /tmp (a memory-backed tmpfs) count against that limit.")
     if READ_ONLY_RE.search(output):
         hints.append("the root file system is read-only; only /tmp is writable. Point "
                      "pid, cache and temporary files to /tmp (for nginx: pid, "
@@ -2975,10 +2976,16 @@ def wait_until_ready(network: str, probe_image: str, app: str, host: str, port: 
                      f"within {timeout_s} seconds{hint}")
 
 
+# Memory of every application container. /tmp is a tmpfs, so files written
+# there count against it too (docs/usage.md).
+APP_MEMORY_LIMIT_MB = 512
+
+
 def _hardened_run_args() -> list[str]:
     """docker run flags applied to every application container."""
     return ["--cap-drop", "ALL", "--security-opt", "no-new-privileges",
-            "--pids-limit", "256", "--memory", "512m", "--read-only", "--tmpfs", "/tmp"]
+            "--pids-limit", "256", "--memory", f"{APP_MEMORY_LIMIT_MB}m",
+            "--read-only", "--tmpfs", "/tmp"]
 
 
 def accepted_pq_groups(network: str, ref_image: str, host: str, port: int,
