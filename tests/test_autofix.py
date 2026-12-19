@@ -287,6 +287,23 @@ class TemplateTest(unittest.TestCase):
             with self.subTest(line=line):
                 self.assertEqual(self.changes(name, line + "\n"), [])
 
+    def test_apache_ssl_protocol(self):
+        # mod_ssl: "+x" adds, "-x" removes, a bare "x" replaces the set, so
+        # "+TLSv1.3" goes last, where it always applies.
+        for old, new in (("    SSLProtocol -all +TLSv1.2", "    SSLProtocol -all +TLSv1.2 +TLSv1.3"),
+                         ("SSLProtocol TLSv1.2", "SSLProtocol TLSv1.2 +TLSv1.3"),
+                         ("SSLProtocol all -TLSv1.3", "SSLProtocol all +TLSv1.3"),
+                         ("SSLProtocol +TLSv1.3 +TLSv1.2 -all +TLSv1.2",
+                          "SSLProtocol +TLSv1.3 +TLSv1.2 -all +TLSv1.2 +TLSv1.3")):
+            with self.subTest(line=old):
+                [c] = self.changes("httpd.conf", old + "\n")
+                self.assertEqual((c.template, c.new), ("apache-sslprotocol", [new]))
+        # TLS 1.3 already allowed ("all" includes it), a variable, or a comment: left alone.
+        for line in ("SSLProtocol -all +TLSv1.2 +TLSv1.3", "SSLProtocol all -SSLv3 -TLSv1 -TLSv1.1",
+                     "SSLProtocol TLSv1.3", "SSLProtocol ${TLS_PROTOCOLS}", "# SSLProtocol TLSv1.2"):
+            with self.subTest(line=line):
+                self.assertEqual(self.changes("ssl.conf", line + "\n"), [])
+
     def test_haproxy_bind_line(self):
         [c] = self.changes("haproxy.cfg", "    bind :443 ssl crt /x.pem curves X25519:P-256 alpn h2\n")
         self.assertEqual(c.new, ["    bind :443 ssl crt /x.pem curves X25519MLKEM768/X25519:P-256 alpn h2"])
