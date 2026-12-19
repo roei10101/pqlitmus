@@ -85,6 +85,7 @@ class ReportTest(unittest.TestCase):
                                       "wrong answer")
         with tempfile.TemporaryDirectory() as d, \
                 unittest.mock.patch.object(pqassay, "run_checks", side_effect=error), \
+                unittest.mock.patch.object(pqassay, "check_docker"), \
                 unittest.mock.patch("sys.stdout", new=io.StringIO()):
             out = Path(d) / "result.json"
             code = pqassay.main(["--endpoint", "example.com", "--json-out", str(out)])
